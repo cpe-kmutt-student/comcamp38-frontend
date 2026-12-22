@@ -4,7 +4,6 @@ import { ApplicationDataProvider } from "@/lib/application-data";
 
 export const metadata: Metadata = {
   title: "ใบสมัคร",
-  robots: { index: false },
 };
 
 export default function ApplicationLayout({

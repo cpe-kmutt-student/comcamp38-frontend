@@ -7,6 +7,7 @@
 | | Frontend | Backend |
 |---|---|---|
 | Dev | `http://localhost:3000` | `http://localhost:3001` |
+| เว็บทดสอบ | `https://38.comcamp.io` | `https://38-api.comcamp.io` |
 | Production | ยังไม่สรุป | ยังไม่สรุป |
 
 ## Endpoint
@@ -24,6 +25,8 @@ Frontend เรียกผ่าน `lib/use-auth.ts` เท่านั้น 
 `get-session` ตอบ `null` ถ้ายังไม่ login ส่วน `/api/users/me` ตอบ `401`
 
 ตอนเรียก API อื่นที่ต้อง login ให้ใส่ `credentials: "include"` ไม่อย่างนั้น cookie จะไม่ถูกส่งไป
+
+Login ด้วย email/password ปิดอยู่ เปิดได้เฉพาะตอน dev ด้วย `ENABLE_TEST_LOGIN=true` ใน backend
 
 ## User
 
@@ -57,5 +60,5 @@ Backend ส่ง `emailVerified`, `createdAt`, `updatedAt` มาด้วย �
 ## ยังไม่สรุป
 
 - ใครเป็นคนตั้ง role ให้ staff และตั้งที่ไหน
-- จะปิด login ด้วย email/password ไหม ตอนนี้ backend เปิดอยู่
+
 - URL ของ production และการตั้ง cookie ข้าม subdomain

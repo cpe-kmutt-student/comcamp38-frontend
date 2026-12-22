@@ -18,13 +18,17 @@ npm run dev
 
 ใช้ลอง login กับ backend จริงระหว่างยังไม่มี Google Client ID
 
-1. ใน backend ตั้ง `TEST_USER_PASSWORD` ใน `.env` แล้วรัน `npm run seed:test-users`
+1. ใน backend ตั้ง `ENABLE_TEST_LOGIN=true` กับ `TEST_USER_PASSWORD` ใน `.env` แล้วรัน `npm run seed`
 2. ใน frontend ตั้ง `NEXT_PUBLIC_TEST_LOGIN=true` ใน `.env.local` แล้วเริ่ม dev server ใหม่
 3. เปิด `/login` เลือก role แล้วใส่รหัสจากข้อ 1
 
 ห้ามเปิดสองค่านี้บน production
 
 หน้าใน `app/application/` เป็นหน้าร่างไว้ทดสอบ ข้อมูลส่วนตัวกับคำตอบบันทึกลง backend แล้ว ส่วนเอกสารกับประกาศผลยังไม่บันทึก
+
+## Deploy
+
+`npm run build` สร้างเว็บเป็นไฟล์ใน `out/` สำหรับ Cloudflare Pages ตั้ง `NEXT_PUBLIC_BACKEND_URL` ตอน build ด้วย
 
 ## โครงสร้าง
 

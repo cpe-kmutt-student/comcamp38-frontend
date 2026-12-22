@@ -198,11 +198,12 @@ function InfoFields({ application }: { application: Application }) {
     ));
   }
 
-  const idHint =
-    !!idLast4 &&
-    (isSubmitted
+  // TODO: เอาเลขทดสอบออกตอนเปิดรับสมัครจริง
+  const idHint = !idLast4
+    ? "ใช้เลขทดสอบ 1234567890121 อย่าใส่เลขจริง"
+    : isSubmitted
       ? `ลงท้ายด้วย ${idLast4}`
-      : `บันทึกแล้ว ลงท้ายด้วย ${idLast4} เว้นว่างได้ถ้าไม่แก้`);
+      : `บันทึกแล้ว ลงท้ายด้วย ${idLast4} เว้นว่างได้ถ้าไม่แก้`;
 
   return (
     <form

@@ -25,11 +25,9 @@ export function DraftPage({
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold">{title}</h1>
         {description && <p className="text-muted-foreground">{description}</p>}
-        <p className="text-sm text-muted-foreground">
-          {isConnected
-            ? "หน้าร่างสำหรับทดสอบ อย่าใส่ข้อมูลจริง"
-            : "หน้าร่างสำหรับทดสอบ ข้อมูลยังไม่ถูกบันทึก"}
-        </p>
+        {!isConnected && (
+          <p className="text-sm text-muted-foreground">หน้าร่าง ข้อมูลยังไม่ถูกบันทึก</p>
+        )}
       </div>
       {children}
     </PageMain>

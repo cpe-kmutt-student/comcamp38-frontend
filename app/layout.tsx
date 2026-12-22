@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
+import { TestSiteBanner } from "@/components/test-site-banner";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ const plexThai = IBM_Plex_Sans_Thai({
 export const metadata: Metadata = {
   title: { default: "ComCamp 38", template: "%s | ComCamp 38" },
   description: "เว็บไซต์รับสมัคร ComCamp 38",
+  robots: { index: false },
 };
 
 export default function RootLayout({
@@ -26,6 +28,7 @@ export default function RootLayout({
       className={`${plexThai.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
+        <TestSiteBanner />
         <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
