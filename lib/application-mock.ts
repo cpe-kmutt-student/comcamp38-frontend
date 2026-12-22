@@ -1,0 +1,95 @@
+import {
+  requiredInfo,
+  type ApplicantInfoValues,
+} from "@/schemas/applicant-info";
+import {
+  ApiError,
+  type Application,
+  type ApplicationApi,
+} from "./application-api";
+import { draftQuestions } from "./draft-questions";
+
+// เก็บในแท็บนี้เท่านั้น ปิดแท็บแล้วหาย
+const KEY = "mock-application";
+
+const empty: Application = {
+  status: "draft",
+  submittedAt: null,
+  info: null,
+  answers: [],
+};
+
+function read(): Application {
+  const saved = sessionStorage.getItem(KEY);
+  return saved ? JSON.parse(saved) : empty;
+}
+
+// หน่วงให้เหมือนยิง network จริง จะได้เห็นสถานะกำลังบันทึก
+async function write(change: (current: Application) => Application) {
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const current = read();
+  if (current.status === "submitted") {
+    throw new ApiError("ส่งใบสมัครไปแล้ว แก้ไขไม่ได้");
+  }
+  const next = change(current);
+  sessionStorage.setItem(KEY, JSON.stringify(next));
+  return next;
+}
+
+export const mockApi: ApplicationApi = {
+  getApplication: async () => read(),
+  getQuestions: async () => draftQuestions,
+
+  saveInfo: ({ nationalId, ...changes }: Partial<ApplicantInfoValues>) =>
+    write((current) => ({
+      ...current,
+      info: {
+        ...current.info,
+        ...Object.fromEntries(
+          Object.entries(changes).map(([key, value]) => [
+            key,
+            value.trim() || null,
+          ]),
+        ),
+        // เหมือน backend คือไม่ส่งเลขบัตรเต็มกลับมา
+        ...(nationalId && { nationalIdLast4: nationalId.slice(-4) }),
+      } as Application["info"],
+    })),
+
+  saveAnswers: (answers) =>
+    write((current) => ({
+      ...current,
+      answers: [
+        ...current.answers.filter(
+          (old) => !answers.some((a) => a.questionId === old.questionId),
+        ),
+        ...answers,
+      ],
+    })),
+
+  submit: () =>
+    write((current) => {
+      const missing = {
+        info: requiredInfo.filter(
+          (key) =>
+            !current.info?.[key === "nationalId" ? "nationalIdLast4" : key],
+        ),
+        questions: draftQuestions
+          .map((question) => question.id)
+          .filter(
+            (id) =>
+              !current.answers.some(
+                (a) => a.questionId === id && a.content.trim(),
+              ),
+          ),
+      };
+      if (missing.info.length || missing.questions.length) {
+        throw new ApiError("ใบสมัครยังไม่ครบ", missing);
+      }
+      return {
+        ...current,
+        status: "submitted",
+        submittedAt: new Date().toISOString(),
+      };
+    }),
+};
