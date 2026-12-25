@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/native-select";
 import { errorMessage } from "@/lib/application-api";
 import {
+  exportUrl,
   formatTime,
+  resultLabels,
   reviewLabels,
   staffApi,
   type ApplicationFilters,
@@ -21,7 +23,8 @@ import {
 } from "@/lib/staff-api";
 import { useStaffFilters } from "@/lib/staff-filters";
 import { cn } from "@/lib/utils";
-import { ReviewBadge } from "./review-badge";
+import { Pager } from "./pager";
+import { ResultBadge, ReviewBadge } from "./review-badge";
 
 export function ApplicationList() {
   const [filters, setFilters] = useStaffFilters();
@@ -101,6 +104,39 @@ export function ApplicationList() {
             ))}
           </NativeSelect>
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="result">ผลคัดเลือก</Label>
+          <NativeSelect
+            id="result"
+            value={filters.result}
+            onChange={(event) =>
+              filter({
+                result: event.target.value as ApplicationFilters["result"],
+              })
+            }
+          >
+            <NativeSelectOption value="">ทั้งหมด</NativeSelectOption>
+            {Object.entries(resultLabels).map(([value, label]) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+
+      <div className="space-y-1 text-sm">
+        {/* ลิงก์ธรรมดา browser จึงส่ง cookie ที่ login ไว้ไปด้วย */}
+        <a
+          href={exportUrl}
+          aria-describedby="export-note"
+          className="link-slide underline underline-offset-4"
+        >
+          ดาวน์โหลดใบที่ส่งแล้วทั้งหมด (CSV)
+        </a>
+        <p id="export-note" className="text-muted-foreground">
+          ไม่ขึ้นกับตัวกรอง ในไฟล์มีข้อมูลส่วนตัวของน้อง อย่าส่งต่อ
+        </p>
       </div>
 
       {error || !data ? (
@@ -126,9 +162,10 @@ export function ApplicationList() {
               ))}
             </ul>
           )}
-          <Pages
+          <Pager
             page={filters.page}
-            pageCount={Math.max(1, Math.ceil(data.total / data.pageSize))}
+            total={data.total}
+            pageSize={data.pageSize}
             onChange={(page) => filter({ page })}
           />
         </div>
@@ -166,47 +203,13 @@ function Row({ item }: { item: ApplicationRow }) {
             ? formatTime(item.submittedAt)
             : "กำลังกรอก"}
         </span>
-        <span className="sm:text-right">
+        <span className="flex flex-wrap gap-1 sm:justify-end">
           {item.status === "submitted" && (
             <ReviewBadge status={item.reviewStatus} />
           )}
+          {item.result !== "pending" && <ResultBadge result={item.result} />}
         </span>
       </Link>
     </li>
-  );
-}
-
-function Pages({
-  page,
-  pageCount,
-  onChange,
-}: {
-  page: number;
-  pageCount: number;
-  onChange: (page: number) => void;
-}) {
-  if (pageCount === 1 && page === 1) return null;
-  return (
-    <nav aria-label="เปลี่ยนหน้า" className="flex items-center gap-4 text-sm">
-      <Button
-        variant="outline"
-        disabled={page <= 1}
-        focusableWhenDisabled
-        onClick={() => onChange(Math.min(page - 1, pageCount))}
-      >
-        ก่อนหน้า
-      </Button>
-      <span className="tabular-nums">
-        หน้า {page} จาก {pageCount}
-      </span>
-      <Button
-        variant="outline"
-        disabled={page >= pageCount}
-        focusableWhenDisabled
-        onClick={() => onChange(page + 1)}
-      >
-        ถัดไป
-      </Button>
-    </nav>
   );
 }

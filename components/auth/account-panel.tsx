@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PendingButton } from "@/components/motion/pending-button";
 import { Reveal } from "@/components/motion/reveal";
+import { clearAllUnsaved } from "@/lib/unsaved";
 import { useAuth } from "@/lib/use-auth";
 
 export function AccountPanel() {
@@ -23,7 +24,9 @@ export function AccountPanel() {
     if (result.error) {
       setError(result.error);
       setIsPending(false);
+      return;
     }
+    clearAllUnsaved(); // เครื่องอาจใช้ร่วมกันหลายคน
   }
 
   return (

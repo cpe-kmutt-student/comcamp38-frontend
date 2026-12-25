@@ -31,7 +31,7 @@ export function FileField({
   error?: string;
   isUploading: boolean;
   isDisabled: boolean; // มีช่องอื่นกำลังทำงาน
-  isLocked: boolean; // ส่งใบสมัครแล้ว
+  isLocked: boolean; // ส่งใบสมัครแล้ว หรือไม่ได้เปิดรับ
   onSelect: (file: File) => void;
   onReject: (error: string) => void;
   onRemove: () => void;

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageMain } from "@/components/motion/page-main";
+import { staffApi } from "@/lib/staff-api";
 import { useAuth, type UserRole } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 import { RequireRole } from "./require-role";
@@ -11,6 +13,11 @@ import { RequireRole } from "./require-role";
 const links: { href: string; label: string; roles: UserRole[] }[] = [
   { href: "/staff", label: "ภาพรวม", roles: ["staff", "regis", "academic"] },
   { href: "/staff/applications", label: "ใบสมัคร", roles: ["regis"] },
+  { href: "/staff/help", label: "คำถามจากน้อง", roles: ["regis"] },
+  { href: "/staff/grading", label: "ตรวจคำตอบ", roles: ["regis", "academic"] },
+  { href: "/staff/questions", label: "คำถามใบสมัคร", roles: ["regis", "academic"] },
+  { href: "/staff/settings", label: "วันรับสมัคร", roles: [] },
+  { href: "/staff/emails", label: "คิวอีเมล", roles: [] },
   { href: "/staff/accounts", label: "สิทธิ์ทีมงาน", roles: [] },
 ];
 
@@ -53,6 +60,7 @@ export function StaffPage({
               )}
             >
               {label}
+              {href === "/staff/help" && <OpenHelpCount />}
             </Link>
           );
         })}
@@ -68,5 +76,21 @@ export function StaffPage({
         <RequireRole roles={roles}>{children}</RequireRole>
       </div>
     </PageMain>
+  );
+}
+
+// จำนวนเรื่องที่ยังไม่ตอบ เช็กใหม่ทุกนาที ใช้ข้อมูลชุดเดียวกับหน้าแรกของ /staff/help
+function OpenHelpCount() {
+  const { data } = useQuery({
+    queryKey: ["staff", "help", "open", 1],
+    queryFn: () => staffApi.helpRequests("open", 1),
+    refetchInterval: 60_000,
+  });
+  if (!data?.total) return null;
+  return (
+    <span className="ml-1.5 rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive tabular-nums">
+      {data.total}
+      <span className="sr-only"> เรื่องรอตอบ</span>
+    </span>
   );
 }

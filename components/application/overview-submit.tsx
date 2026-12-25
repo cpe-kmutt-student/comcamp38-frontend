@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { PendingButton } from "@/components/motion/pending-button";
 import { Reveal } from "@/components/motion/reveal";
@@ -13,16 +14,35 @@ import {
   type Application,
   type ApplicationData,
   type Missing,
+  type Period,
 } from "@/lib/application-api";
 import { useApplicationData } from "@/lib/application-data";
+import { formatThaiTime, getLock, periodDates } from "@/lib/period";
+import { listUnsaved, type UnsavedForm } from "@/lib/unsaved";
+import { useAuth } from "@/lib/use-auth";
 import { LoadState } from "./load-state";
 import { OverviewMissing } from "./overview-missing";
 
-const thaiTime = new Intl.DateTimeFormat("th-TH", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "Asia/Bangkok",
-});
+const unsavedPages: Record<UnsavedForm, { label: string; href: string }> = {
+  info: { label: "ข้อมูลส่วนตัว", href: "/application/info" },
+  regis: { label: "คำถามลงทะเบียน", href: "/application/questions/regis" },
+  academic: { label: "คำถามวิชาการ", href: "/application/questions/academic" },
+};
+
+function PeriodDates({ period }: { period: Period }) {
+  const dates = periodDates(period);
+  if (dates.length === 0) return null;
+  return (
+    <dl className="space-y-1 text-sm">
+      {dates.map(({ label, at }) => (
+        <div key={label} className="flex flex-wrap gap-x-2">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="tabular-nums">{formatThaiTime(at)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function OverviewSubmit({
   data,
@@ -38,6 +58,8 @@ export function OverviewSubmit({
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string>();
   const [missing, setMissing] = useState<Missing>();
+  const [unsaved, setUnsaved] = useState<UnsavedForm[]>([]);
+  const userId = useAuth().user?.id;
 
   // ปุ่มเก่ายังกดได้ระหว่างจางออก จึงใช้ ref กันส่งซ้ำและกันส่งหลังกดย้อนกลับ
   const canSubmit = useRef(false);
@@ -49,15 +71,12 @@ export function OverviewSubmit({
   };
 
   const application = data?.application;
+  const lock = application ? getLock(application) : null;
   const view = !application
     ? loadError
       ? "error"
       : "loading"
-    : application.status === "submitted"
-      ? "submitted"
-      : isConfirming
-        ? "confirm"
-        : "draft";
+    : (lock ?? (isConfirming ? "confirm" : "draft"));
 
   function showConfirm(show: boolean) {
     canSubmit.current = show;
@@ -65,9 +84,10 @@ export function OverviewSubmit({
     setIsConfirming(show);
     setError(undefined);
     setMissing(undefined);
+    if (show && userId) setUnsaved(listUnsaved(userId));
   }
 
-  async function showSubmitted(result: Application) {
+  async function showLatest(result: Application) {
     shouldMoveFocus.current = true;
     await setApplication(result);
   }
@@ -78,16 +98,17 @@ export function OverviewSubmit({
     setIsPending(true);
     setError(undefined);
     try {
-      await showSubmitted(await applicationApi.submit());
+      await showLatest(await applicationApi.submit());
     } catch (cause) {
       if (cause instanceof ApiError && cause.missing) {
         showConfirm(false);
         setMissing(cause.missing);
       } else {
-        // อาจส่งสำเร็จแล้วแต่คำตอบมาไม่ถึง หรือส่งจากแท็บอื่นไปแล้ว
+        // อาจส่งสำเร็จแล้วแต่คำตอบมาไม่ถึง ส่งจากแท็บอื่นไปแล้ว หรือเพิ่งปิดรับ
         const latest = await applicationApi.getApplication().catch(() => null);
-        if (latest?.status === "submitted") {
-          await showSubmitted(latest);
+        if (latest && getLock(latest)) {
+          await showLatest(latest);
+          setIsConfirming(false);
         } else {
           setError(errorMessage(cause));
           canSubmit.current = true;
@@ -120,6 +141,7 @@ export function OverviewSubmit({
         {view === "draft" && (
           <div className="space-y-4">
             <p>สถานะ: ยังไม่ส่ง</p>
+            {application && <PeriodDates period={application.period} />}
             <Button
               ref={setViewTarget}
               size="lg"
@@ -142,6 +164,26 @@ export function OverviewSubmit({
             <p className="text-sm text-muted-foreground">
               ตรวจข้อมูล เอกสาร และคำตอบให้เรียบร้อยก่อนส่ง
             </p>
+            {unsaved.length > 0 && (
+              <div className="space-y-2 text-sm">
+                <p>
+                  พบข้อมูลที่ยังไม่ได้บันทึกบนอุปกรณ์นี้ ถ้าส่งตอนนี้
+                  ส่วนนี้จะไม่ถูกส่งไปด้วย
+                </p>
+                <ul className="flex flex-wrap gap-x-4 gap-y-2">
+                  {unsaved.map((form) => (
+                    <li key={form}>
+                      <Link
+                        href={unsavedPages[form].href}
+                        className="link-slide underline underline-offset-4"
+                      >
+                        {unsavedPages[form].label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               <PendingButton
                 size="lg"
@@ -164,6 +206,26 @@ export function OverviewSubmit({
           </div>
         )}
 
+        {(view === "before" || view === "closed") && application && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <h2
+                ref={setViewTarget}
+                tabIndex={-1}
+                className="font-medium outline-none"
+              >
+                {view === "before" ? "ยังไม่เปิดรับสมัคร" : "ปิดรับสมัครแล้ว"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {view === "before"
+                  ? "น้องจะกรอกและส่งใบสมัครได้เมื่อเปิดรับ"
+                  : "น้องยังไม่ได้ส่งใบสมัคร ตอนนี้แก้ไขหรือส่งไม่ได้แล้ว"}
+              </p>
+            </div>
+            <PeriodDates period={application.period} />
+          </div>
+        )}
+
         {view === "submitted" && (
           <div className="space-y-2">
             <h2
@@ -175,17 +237,18 @@ export function OverviewSubmit({
             </h2>
             {application?.submittedAt && (
               <p className="tabular-nums">
-                ส่งเมื่อ {thaiTime.format(new Date(application.submittedAt))}
+                ส่งเมื่อ {formatThaiTime(application.submittedAt)}
               </p>
             )}
             <p className="text-sm text-muted-foreground">
               แก้ไขใบสมัครไม่ได้แล้ว
             </p>
+            {application && <PeriodDates period={application.period} />}
           </div>
         )}
       </Swap>
 
-      <Reveal show={!!missing}>
+      <Reveal show={!!missing && !lock}>
         {missing && data && (
           <OverviewMissing
             headingRef={missingTarget}

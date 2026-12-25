@@ -45,12 +45,16 @@ export function useSave() {
 export function SaveBar({
   isSaving,
   status,
-}: Pick<ReturnType<typeof useSave>, "isSaving" | "status">) {
+  isDisabled = false,
+}: Pick<ReturnType<typeof useSave>, "isSaving" | "status"> & {
+  isDisabled?: boolean;
+}) {
   return (
     <div className="space-y-4">
       <PendingButton
         type="submit"
         size="lg"
+        disabled={isDisabled}
         isPending={isSaving}
         pendingText="กำลังบันทึก"
       >
@@ -59,8 +63,4 @@ export function SaveBar({
       <StatusLine {...status} />
     </div>
   );
-}
-
-export function SubmittedNotice() {
-  return <p className="text-sm">ส่งใบสมัครแล้ว แก้ไขไม่ได้</p>;
 }

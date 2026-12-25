@@ -10,7 +10,7 @@ import {
 import { draftQuestions } from "./draft-questions";
 import { fileSlots } from "./files";
 
-// เก็บในแท็บนี้เท่านั้น ปิดแท็บแล้วหาย
+// เก็บในแท็บนี้เท่านั้น ปิดแท็บแล้วหาย อยากลองช่วงปิดรับหรือผล ให้แก้ period กับ result ในค่านี้
 const KEY = "mock-application";
 
 const empty: Application = {
@@ -19,6 +19,8 @@ const empty: Application = {
   info: null,
   answers: [],
   files: [],
+  period: { openAt: null, closeAt: null, announceAt: null, isOpen: true },
+  result: null,
 };
 
 function read(): Application {
@@ -32,6 +34,9 @@ async function write(change: (current: Application) => Application) {
   const current = read();
   if (current.status === "submitted") {
     throw new ApiError("ส่งใบสมัครไปแล้ว แก้ไขไม่ได้");
+  }
+  if (!current.period.isOpen) {
+    throw new ApiError("ตอนนี้ไม่ได้เปิดรับสมัคร จึงบันทึกหรือส่งไม่ได้");
   }
   const next = change(current);
   sessionStorage.setItem(KEY, JSON.stringify(next));

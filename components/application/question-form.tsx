@@ -5,12 +5,10 @@ import { useId, useRef, useState } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/application/form-field";
-import {
-  SaveBar,
-  SubmittedNotice,
-  useSave,
-} from "@/components/application/save-bar";
+import { FormFrame } from "@/components/application/form-frame";
+import { SaveBar, useSave } from "@/components/application/save-bar";
 import { LoadState } from "@/components/application/load-state";
+import { UnsavedOffer } from "@/components/application/unsaved-offer";
 import { AutoHeight } from "@/components/motion/auto-height";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -20,6 +18,8 @@ import {
   type QuestionSection,
 } from "@/lib/application-api";
 import { useApplicationData } from "@/lib/application-data";
+import { getLock } from "@/lib/period";
+import { useUnsaved } from "@/lib/unsaved";
 import { cn } from "@/lib/utils";
 
 const MAX_LENGTH = 2000;
@@ -35,17 +35,23 @@ type Values = z.infer<typeof schema>;
 
 export function QuestionForm({ section }: { section: QuestionSection }) {
   const { data, error, retry, enterClass } = useApplicationData();
+  const lock = data ? getLock(data.application) : null;
   return (
     <div>
       {data ? (
-        <div className={enterClass}>
-          <QuestionFields
-            application={data.application}
-            questions={data.questions
-              .filter((question) => question.section === section)
-              .sort((a, b) => a.order - b.order)}
-          />
-        </div>
+        <FormFrame lock={lock} enterClass={enterClass}>
+          {/* ยังไม่เปิดรับ ไม่ให้เห็นคำถามก่อน */}
+          {lock !== "before" && (
+            <QuestionFields
+              section={section}
+              application={data.application}
+              isLocked={!!lock}
+              questions={data.questions
+                .filter((question) => question.section === section)
+                .sort((a, b) => a.order - b.order)}
+            />
+          )}
+        </FormFrame>
       ) : (
         <LoadState error={error} retry={retry} />
       )}
@@ -54,22 +60,24 @@ export function QuestionForm({ section }: { section: QuestionSection }) {
 }
 
 function QuestionFields({
+  section,
   application,
+  isLocked,
   questions,
 }: {
+  section: QuestionSection;
   application: Application;
+  isLocked: boolean;
   questions: Question[];
 }) {
   const formId = useId();
-  const { setApplication } = useApplicationData();
-  const isSubmitted = application.status === "submitted";
-  const [defaultAnswers] = useState(() =>
-    questions.map(
-      ({ id }) =>
-        application.answers.find((answer) => answer.questionId === id)
-          ?.content ?? "",
-    ),
+  const { setApplication, retry } = useApplicationData();
+  const serverAnswers = questions.map(
+    ({ id }) =>
+      application.answers.find((answer) => answer.questionId === id)?.content ??
+      "",
   );
+  const [defaultAnswers] = useState(serverAnswers);
   const saved = useRef(defaultAnswers);
   const { isSaving, status, save, clearStatus, showInvalid } = useSave();
   const {
@@ -77,11 +85,36 @@ function QuestionFields({
     control,
     handleSubmit,
     getValues,
+    setValue,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { answers: defaultAnswers },
   });
+
+  const byQuestion = (answers: string[]) =>
+    Object.fromEntries(questions.map(({ id }, index) => [id, answers[index]]));
+
+  const unsaved = useUnsaved(section, byQuestion(serverAnswers), isLocked);
+
+  function keepEdits() {
+    const changes = getChanges(getValues("answers"));
+    unsaved.keep(
+      Object.fromEntries(
+        changes.map(({ questionId, content }) => [questionId, content]),
+      ),
+      byQuestion(saved.current),
+    );
+  }
+
+  // เริ่มจากค่าล่าสุดในระบบ แล้วใส่เฉพาะข้อที่ค้างทับลงไป
+  function restore() {
+    const values = unsaved.restore();
+    saved.current = serverAnswers;
+    questions.forEach(({ id }, index) =>
+      setValue(`answers.${index}`, values[id] ?? serverAnswers[index]),
+    );
+  }
 
   function getChanges(answers: string[]) {
     return questions
@@ -92,9 +125,14 @@ function QuestionFields({
   async function saveChanges({ answers }: Values) {
     const changes = getChanges(answers);
     if (changes.length > 0) {
-      await setApplication(await applicationApi.saveAnswers(changes));
+      const next = await applicationApi.saveAnswers(changes).catch((error) => {
+        retry(); // อาจเพิ่งปิดรับหรือส่งจากแท็บอื่นไปแล้ว
+        throw error;
+      });
+      await setApplication(next);
       saved.current = [...answers];
     }
+    keepEdits();
     return getChanges(getValues("answers")).length === 0;
   }
 
@@ -103,58 +141,83 @@ function QuestionFields({
   }
 
   return (
-    <form
-      noValidate
-      className="space-y-6"
-      onChange={clearStatus}
-      onSubmit={(event) =>
-        handleSubmit(
-          (values) => save(() => saveChanges(values)),
-          showInvalid,
-        )(event)
-      }
-    >
-      {isSubmitted && <SubmittedNotice />}
-      <fieldset disabled={isSubmitted} className="min-w-0 space-y-6">
-        {questions.map(({ id, prompt, maxScore }, index) => {
-          const fieldId = `${formId}-${index}`;
-          const error = errors.answers?.[index]?.message;
-          return (
-            <div key={id} className="space-y-1">
-              <AutoHeight>
-                <FormField
-                  id={fieldId}
-                  label={`${prompt} (${maxScore} คะแนน)`}
-                  error={error}
-                >
-                  <Textarea
+    <>
+      <UnsavedOffer
+        offer={unsaved.offer}
+        isRestored={unsaved.isRestored}
+        fields={`คำตอบข้อ ${questions
+          .flatMap(({ id }, index) =>
+            unsaved.offer?.keys.includes(id) ? [index + 1] : [],
+          )
+          .join(", ")}`}
+        onRestore={restore}
+        onDiscard={unsaved.discard}
+      />
+      <form
+        noValidate
+        className="space-y-6"
+        onChange={() => {
+          clearStatus();
+          keepEdits();
+        }}
+        onSubmit={(event) =>
+          handleSubmit(
+            (values) => save(() => saveChanges(values)),
+            showInvalid,
+          )(event)
+        }
+      >
+        {/* ให้เลือกก่อนว่าจะกู้คืนไหม ที่พิมพ์ใหม่จะได้ไม่ทับของที่ค้างอยู่ */}
+        <fieldset
+          disabled={isLocked || !!unsaved.offer}
+          className="min-w-0 space-y-6"
+        >
+          {questions.map(({ id, prompt, maxScore }, index) => {
+            const fieldId = `${formId}-${index}`;
+            const error = errors.answers?.[index]?.message;
+            return (
+              <div key={id} className="space-y-1">
+                <AutoHeight>
+                  <FormField
                     id={fieldId}
-                    // ตอนพิมพ์ให้สูงคงที่ ของข้างล่างจะได้ไม่ขยับทุกครั้งที่ขึ้นบรรทัดใหม่
-                    className={cn(
-                      "disabled:opacity-100",
-                      isSubmitted ? "min-h-32" : "field-sizing-fixed h-48",
-                    )}
-                    aria-invalid={!!error}
-                    aria-describedby={
-                      error
-                        ? `${fieldId}-error ${fieldId}-count`
-                        : `${fieldId}-count`
-                    }
-                    {...register(`answers.${index}`)}
-                  />
-                </FormField>
-              </AutoHeight>
-              <AnswerCount
-                id={`${fieldId}-count`}
-                control={control}
-                index={index}
-              />
-            </div>
-          );
-        })}
-      </fieldset>
-      {!isSubmitted && <SaveBar isSaving={isSaving} status={status} />}
-    </form>
+                    label={`${prompt} (${maxScore} คะแนน)`}
+                    error={error}
+                  >
+                    <Textarea
+                      id={fieldId}
+                      // ตอนพิมพ์ให้สูงคงที่ ของข้างล่างจะได้ไม่ขยับทุกครั้งที่ขึ้นบรรทัดใหม่
+                      className={cn(
+                        "disabled:opacity-100",
+                        isLocked ? "min-h-32" : "field-sizing-fixed h-48",
+                      )}
+                      aria-invalid={!!error}
+                      aria-describedby={
+                        error
+                          ? `${fieldId}-error ${fieldId}-count`
+                          : `${fieldId}-count`
+                      }
+                      {...register(`answers.${index}`)}
+                    />
+                  </FormField>
+                </AutoHeight>
+                <AnswerCount
+                  id={`${fieldId}-count`}
+                  control={control}
+                  index={index}
+                />
+              </div>
+            );
+          })}
+        </fieldset>
+        {!isLocked && (
+          <SaveBar
+            isSaving={isSaving}
+            status={status}
+            isDisabled={!!unsaved.offer}
+          />
+        )}
+      </form>
+    </>
   );
 }
 

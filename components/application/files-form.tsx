@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { FileField } from "@/components/application/file-field";
+import { FormFrame } from "@/components/application/form-frame";
 import { LoadState } from "@/components/application/load-state";
-import { SubmittedNotice } from "@/components/application/save-bar";
 import { StatusLine } from "@/components/motion/status-line";
 import {
   applicationApi,
@@ -12,15 +12,17 @@ import {
 } from "@/lib/application-api";
 import { useApplicationData } from "@/lib/application-data";
 import { fileSlots, type FileType } from "@/lib/files";
+import { getLock } from "@/lib/period";
 
 export function FilesForm() {
   const { data, error, retry, enterClass } = useApplicationData();
+  const lock = data ? getLock(data.application) : null;
   return (
     <div>
       {data ? (
-        <div className={enterClass}>
-          <FileFields application={data.application} />
-        </div>
+        <FormFrame lock={lock} enterClass={enterClass}>
+          <FileFields application={data.application} isLocked={!!lock} />
+        </FormFrame>
       ) : (
         <LoadState error={error} retry={retry} />
       )}
@@ -29,9 +31,14 @@ export function FilesForm() {
 }
 
 // เลือกไฟล์แล้วอัปโหลดทันที ไม่มีปุ่มบันทึก
-function FileFields({ application }: { application: Application }) {
-  const { setApplication } = useApplicationData();
-  const isLocked = application.status === "submitted";
+function FileFields({
+  application,
+  isLocked,
+}: {
+  application: Application;
+  isLocked: boolean;
+}) {
+  const { setApplication, retry } = useApplicationData();
   const [errors, setErrors] = useState<Partial<Record<FileType, string>>>({});
   const [busy, setBusy] = useState<{ type: FileType; isUpload: boolean }>();
   const [message, setMessage] = useState("");
@@ -61,6 +68,7 @@ function FileFields({ application }: { application: Application }) {
       );
     } catch (error) {
       setError(type, errorMessage(error));
+      retry(); // อาจเพิ่งปิดรับหรือส่งจากแท็บอื่นไปแล้ว
     } finally {
       isBusy.current = false;
       setBusy(undefined);
@@ -69,7 +77,6 @@ function FileFields({ application }: { application: Application }) {
 
   return (
     <div className="space-y-8">
-      {isLocked && <SubmittedNotice />}
       {fileSlots.map(({ type, label, allowPdf }) => (
         <FileField
           key={type}

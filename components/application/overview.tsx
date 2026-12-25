@@ -89,6 +89,15 @@ export function Overview() {
         })}
       </ol>
       <OverviewSubmit data={data} error={error} retry={retry} />
+      <p className="text-sm">
+        มีปัญหาหรือสงสัยตรงไหน{" "}
+        <Link
+          href="/application/help"
+          className="link-slide underline underline-offset-4"
+        >
+          ถามพี่ทีมงานได้เลย
+        </Link>
+      </p>
     </>
   );
 }

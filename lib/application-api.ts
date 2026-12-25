@@ -28,12 +28,24 @@ export type ApplicationFile = {
   updatedAt: string;
 };
 
+// เวลาเป็น ISO ส่วน isOpen ให้ backend คิด เพราะนาฬิกาในเครื่องน้องอาจเพี้ยน
+export type Period = {
+  openAt: string | null;
+  closeAt: string | null;
+  announceAt: string | null;
+  isOpen: boolean;
+};
+
+export type ApplicationResult = "pending" | "passed" | "reserved" | "failed";
+
 export type Application = {
   status: "draft" | "submitted";
   submittedAt: string | null;
   info: ApplicationInfo | null;
   answers: Answer[];
   files: ApplicationFile[];
+  period: Period;
+  result: ApplicationResult | null; // null = ยังไม่ประกาศ
 };
 
 export type Missing = {
@@ -66,6 +78,7 @@ export const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:
 
 const statusMessages: Record<number, string> = {
   400: "ข้อมูลบางช่องไม่ถูกต้อง ตรวจแล้วลองใหม่",
+  403: "ตอนนี้ไม่ได้เปิดรับสมัคร จึงบันทึกหรือส่งไม่ได้",
   401: "หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่",
   429: "มีการใช้งานถี่เกินไป รอสักครู่แล้วลองใหม่",
   409: "ส่งใบสมัครไปแล้ว แก้ไขไม่ได้",

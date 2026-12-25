@@ -24,6 +24,7 @@ export function StaffFiltersProvider({ children }: { children: ReactNode }) {
     search: "",
     status: "submitted",
     reviewStatus: "",
+    result: "",
     page: 1,
   });
   return <FiltersContext value={state}>{children}</FiltersContext>;

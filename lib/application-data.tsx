@@ -1,13 +1,15 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   errorMessage,
   loadApplicationData,
   type Application,
   type ApplicationData,
 } from "./application-api";
+import { clearUserUnsaved } from "./unsaved";
+import { useAuth } from "./use-auth";
 
 const queryKey = ["application"];
 
@@ -30,6 +32,13 @@ export function useApplicationData() {
     },
     [client],
   );
+
+  // ส่งใบสมัครแล้ว ข้อมูลที่ค้างในเครื่องไม่ได้ใช้อีก
+  const userId = useAuth().user?.id;
+  const isSubmitted = data?.application.status === "submitted";
+  useEffect(() => {
+    if (isSubmitted && userId) clearUserUnsaved(userId);
+  }, [isSubmitted, userId]);
 
   // ข้อมูลมีอยู่แล้วตอนเปิดหน้า ไม่ต้องเล่นอนิเมชันเข้าซ้ำกับอนิเมชันเปลี่ยนหน้า
   const [wasReady] = useState(!!data);
