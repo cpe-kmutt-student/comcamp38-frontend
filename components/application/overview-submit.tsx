@@ -120,9 +120,6 @@ export function OverviewSubmit({
         {view === "draft" && (
           <div className="space-y-4">
             <p>สถานะ: ยังไม่ส่ง</p>
-            <p className="text-sm text-muted-foreground">
-              ตอนนี้ยังอัปโหลดเอกสารไม่ได้ ระบบจึงยังไม่ตรวจเอกสารตอนส่ง
-            </p>
             <Button
               ref={setViewTarget}
               size="lg"
@@ -143,7 +140,7 @@ export function OverviewSubmit({
               ส่งแล้วแก้ไขไม่ได้
             </h2>
             <p className="text-sm text-muted-foreground">
-              ตรวจข้อมูลและคำตอบให้เรียบร้อยก่อนส่ง ตอนนี้ระบบยังไม่ตรวจเอกสาร
+              ตรวจข้อมูล เอกสาร และคำตอบให้เรียบร้อยก่อนส่ง
             </p>
             <div className="flex flex-wrap gap-2">
               <PendingButton
@@ -182,7 +179,7 @@ export function OverviewSubmit({
               </p>
             )}
             <p className="text-sm text-muted-foreground">
-              แก้ไขใบสมัครไม่ได้แล้ว ระบบยังไม่ได้ตรวจเอกสาร เพราะยังไม่เปิดอัปโหลด
+              แก้ไขใบสมัครไม่ได้แล้ว
             </p>
           </div>
         )}

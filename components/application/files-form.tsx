@@ -1,60 +1,96 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { FileField } from "@/components/application/file-field";
+import { LoadState } from "@/components/application/load-state";
+import { SubmittedNotice } from "@/components/application/save-bar";
 import { StatusLine } from "@/components/motion/status-line";
-import { Button } from "@/components/ui/button";
-
-// id ตรงกับ enum FileType ของ backend
-const SLOTS = [
-  { id: "photo", label: "รูปถ่ายหน้าตรง", allowPdf: false },
-  { id: "national_id", label: "สำเนาบัตรประชาชน", allowPdf: true },
-  { id: "parent_permission", label: "หนังสืออนุญาตผู้ปกครอง", allowPdf: true },
-  { id: "transcript", label: "ใบแสดงผลการเรียน", allowPdf: true },
-] as const;
-
-type Slots<T> = Partial<Record<(typeof SLOTS)[number]["id"], T>>;
+import {
+  applicationApi,
+  errorMessage,
+  type Application,
+} from "@/lib/application-api";
+import { useApplicationData } from "@/lib/application-data";
+import { fileSlots, type FileType } from "@/lib/files";
 
 export function FilesForm() {
-  const [files, setFiles] = useState<Slots<File>>({});
-  const [errors, setErrors] = useState<Slots<string>>({});
-  const [isComplete, setIsComplete] = useState(false);
+  const { data, error, retry, enterClass } = useApplicationData();
+  return (
+    <div>
+      {data ? (
+        <div className={enterClass}>
+          <FileFields application={data.application} />
+        </div>
+      ) : (
+        <LoadState error={error} retry={retry} />
+      )}
+    </div>
+  );
+}
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const missing = SLOTS.filter(({ id }) => !files[id]);
-    const nextErrors: Slots<string> = {};
-    for (const { id, label } of missing) {
-      nextErrors[id] = errors[id] ?? `ยังไม่มีไฟล์ กรุณาเลือก${label}`;
+// เลือกไฟล์แล้วอัปโหลดทันที ไม่มีปุ่มบันทึก
+function FileFields({ application }: { application: Application }) {
+  const { setApplication } = useApplicationData();
+  const isLocked = application.status === "submitted";
+  const [errors, setErrors] = useState<Partial<Record<FileType, string>>>({});
+  const [busy, setBusy] = useState<{ type: FileType; isUpload: boolean }>();
+  const [message, setMessage] = useState("");
+  // ทำทีละไฟล์ คำตอบเก่าที่มาถึงทีหลังจะได้ไม่ทับของใหม่
+  const isBusy = useRef(false);
+
+  const setError = (type: FileType, error?: string) =>
+    setErrors((current) => ({ ...current, [type]: error }));
+
+  async function run(
+    type: FileType,
+    isUpload: boolean,
+    call: () => Promise<Application>,
+  ) {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    setBusy({ type, isUpload });
+    setError(type);
+    setMessage("");
+    try {
+      const next = await call();
+      await setApplication(next);
+      setMessage(
+        isUpload
+          ? `บันทึกไฟล์แล้ว มี ${next.files.length} จาก ${fileSlots.length} รายการ`
+          : "ลบไฟล์แล้ว",
+      );
+    } catch (error) {
+      setError(type, errorMessage(error));
+    } finally {
+      isBusy.current = false;
+      setBusy(undefined);
     }
-    setErrors(nextErrors);
-    setIsComplete(missing.length === 0);
-    if (missing[0]) document.getElementById(missing[0].id)?.focus();
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-8">
-      {SLOTS.map(({ id, label, allowPdf }) => (
+    <div className="space-y-8">
+      {isLocked && <SubmittedNotice />}
+      {fileSlots.map(({ type, label, allowPdf }) => (
         <FileField
-          key={id}
-          id={id}
+          key={type}
+          id={type}
           label={label}
           allowPdf={allowPdf}
-          file={files[id]}
-          error={errors[id]}
-          onChange={(file, error) => {
-            setFiles((prev) => ({ ...prev, [id]: file }));
-            setErrors((prev) => ({ ...prev, [id]: error }));
-            setIsComplete(false);
-          }}
+          file={application.files.find((file) => file.type === type)}
+          error={errors[type]}
+          isUploading={busy?.type === type && busy.isUpload}
+          isDisabled={!!busy}
+          isLocked={isLocked}
+          onSelect={(file) =>
+            void run(type, true, () => applicationApi.uploadFile(type, file))
+          }
+          onReject={(error) => setError(type, error)}
+          onRemove={() =>
+            void run(type, false, () => applicationApi.removeFile(type))
+          }
         />
       ))}
-      <div className="space-y-4">
-        <Button type="submit" size="lg">
-          ตรวจเอกสาร
-        </Button>
-        <StatusLine message={isComplete && "เอกสารครบแล้ว (ยังไม่อัปโหลด)"} />
-      </div>
-    </form>
+      {!isLocked && <StatusLine message={message} />}
+    </div>
   );
 }

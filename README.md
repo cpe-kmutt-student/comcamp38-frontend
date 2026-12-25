@@ -24,7 +24,7 @@ npm run dev
 
 ห้ามเปิดสองค่านี้บน production
 
-หน้าใน `app/application/` เป็นหน้าร่างไว้ทดสอบ ข้อมูลส่วนตัวกับคำตอบบันทึกลง backend แล้ว ส่วนเอกสารกับประกาศผลยังไม่บันทึก
+หน้าใน `app/application/` เป็นหน้าร่างไว้ทดสอบ ข้อมูลส่วนตัว คำตอบ และเอกสารบันทึกลง backend แล้ว ส่วนประกาศผลยังไม่มีข้อมูลจริง
 
 หน้าใน `app/staff/` เป็นของทีมงาน มียอดผู้สมัคร ตรวจใบสมัคร และให้สิทธิ์ แต่ละ role เห็นเมนูไม่เท่ากัน
 
@@ -43,6 +43,7 @@ npm run dev
 | `lib/application-api.ts` | เรียก API ใบสมัคร และสลับไปใช้ mock |
 | `components/motion/page-main.tsx` | ใช้แทน `<main>` ทุกหน้า เล่นอนิเมชันเฉพาะตอนเปิดเว็บครั้งแรก |
 | `lib/application-data.tsx` | ข้อมูลใบสมัครที่ใช้ร่วมกันทุกหน้า (TanStack Query) |
+| `lib/files.ts` | รายการเอกสารที่ต้องส่ง และที่อยู่ไฟล์ |
 | `lib/staff-api.ts` | เรียก API ฝั่งทีมงาน |
 | `lib/use-auth.ts` | hook สำหรับอ่าน user, login, logout |
 | `docs/auth-contract.md` | ข้อตกลงกับ backend |

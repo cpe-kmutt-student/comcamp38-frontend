@@ -11,8 +11,10 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { StoredFile } from "@/components/application/stored-file";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage, type ApplicationInfo } from "@/lib/application-api";
+import { fileSlots } from "@/lib/files";
 import {
   formatTime,
   reviewLabels,
@@ -124,6 +126,7 @@ function Detail({ application }: { application: StaffApplication }) {
         ) : (
           <p>ยังไม่ได้กรอกข้อมูล</p>
         )}
+        <Files application={application} />
       </div>
       {status === "submitted" ? (
         <ReviewForm application={application} />
@@ -133,6 +136,33 @@ function Detail({ application }: { application: StaffApplication }) {
         </p>
       )}
     </div>
+  );
+}
+
+function Files({ application }: { application: StaffApplication }) {
+  return (
+    <section>
+      <h2 className="mb-2 text-lg font-medium">เอกสาร</h2>
+      <ul className="grid gap-6 sm:grid-cols-2">
+        {fileSlots.map(({ type, label }) => {
+          const file = application.files.find((f) => f.type === type);
+          return (
+            <li key={type} className="min-w-0 space-y-2 border-t py-2">
+              <h3 className="text-sm text-muted-foreground">{label}</h3>
+              {file ? (
+                <StoredFile
+                  file={file}
+                  label={label}
+                  applicationId={application.id}
+                />
+              ) : (
+                <p>-</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Ref } from "react";
 import type { Missing, Question, QuestionSection } from "@/lib/application-api";
+import { fileSlots } from "@/lib/files";
 import { infoLabels } from "@/schemas/applicant-info";
 
 // รายการที่ server บอกว่ายังขาด
@@ -27,6 +28,16 @@ export function OverviewMissing({
       detail:
         missing.info.length > 0 &&
         `ยังไม่กรอก ${missing.info.map((key) => infoLabels[key]).join(", ")}`,
+    },
+    {
+      label: "เอกสาร",
+      href: "/application/files",
+      detail:
+        missing.files.length > 0 &&
+        `ยังไม่มี ${fileSlots
+          .filter(({ type }) => missing.files.includes(type))
+          .map(({ label }) => label)
+          .join(", ")}`,
     },
     {
       label: "คำถามลงทะเบียน",

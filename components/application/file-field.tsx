@@ -1,40 +1,15 @@
 "use client";
 
-import { useEffect, useRef, type ChangeEvent } from "react";
+import { useRef, type ChangeEvent } from "react";
 import { FormField } from "@/components/application/form-field";
+import { StoredFile } from "@/components/application/stored-file";
 import { Swap } from "@/components/motion/swap";
 import { Button, buttonVariants } from "@/components/ui/button";
+import type { ApplicationFile } from "@/lib/application-api";
 import { cn } from "@/lib/utils";
 
-const MAX_MB = 5; // ตัวเลขร่าง
-const MB = 1024 * 1024;
-const IMAGE_TYPES = ["image/jpeg", "image/png"];
-
-function formatSize(bytes: number) {
-  return bytes < MB
-    ? `${Math.ceil(bytes / 1024)} KB`
-    : `${(bytes / MB).toFixed(1)} MB`;
-}
-
-function ImagePreview({ file }: { file: File }) {
-  const ref = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    if (ref.current) ref.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- ไฟล์ในเครื่อง next/image ช่วยอะไรไม่ได้
-    <img
-      ref={ref}
-      alt="ตัวอย่างรูปที่เลือก"
-      // ความสูงคงที่ รูปโหลดเสร็จแล้วหน้าจะไม่ขยับ
-      className="block h-48 w-full rounded-md border object-contain"
-    />
-  );
-}
+const MAX_MB = 10; // ตรงกับ backend
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function FileField({
   id,
@@ -42,37 +17,47 @@ export function FileField({
   allowPdf,
   file,
   error,
-  onChange,
+  isUploading,
+  isDisabled,
+  isLocked,
+  onSelect,
+  onReject,
+  onRemove,
 }: {
   id: string;
   label: string;
   allowPdf: boolean;
-  file?: File;
+  file?: ApplicationFile;
   error?: string;
-  onChange: (file?: File, error?: string) => void;
+  isUploading: boolean;
+  isDisabled: boolean; // มีช่องอื่นกำลังทำงาน
+  isLocked: boolean; // ส่งใบสมัครแล้ว
+  onSelect: (file: File) => void;
+  onReject: (error: string) => void;
+  onRemove: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const types = allowPdf ? [...IMAGE_TYPES, "application/pdf"] : IMAGE_TYPES;
-  const fileKey = file
-    ? `${file.name}-${file.size}-${file.lastModified}`
-    : "empty";
-  const typeNames = allowPdf ? "JPG, PNG หรือ PDF" : "JPG หรือ PNG";
+  const typeNames = allowPdf ? "JPG, PNG, WebP หรือ PDF" : "JPG, PNG หรือ WebP";
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const next = event.target.files?.[0];
-    event.target.value = ""; // ให้เลือกไฟล์เดิมซ้ำได้หลังลบ
+    event.target.value = ""; // ให้เลือกไฟล์เดิมซ้ำได้
     if (!next) return;
     if (!types.includes(next.type)) {
-      onChange(undefined, `ใช้ไฟล์ชนิดนี้ไม่ได้ กรุณาเลือกไฟล์ ${typeNames}`);
-    } else if (next.size > MAX_MB * MB) {
-      onChange(undefined, `ไฟล์ใหญ่เกิน ${MAX_MB} MB กรุณาลดขนาดไฟล์หรือเลือกไฟล์อื่น`);
+      onReject(`ใช้ไฟล์ชนิดนี้ไม่ได้ กรุณาเลือกไฟล์ ${typeNames}`);
+    } else if (next.size > MAX_MB * 1024 * 1024) {
+      onReject(`ไฟล์ใหญ่เกิน ${MAX_MB} MB กรุณาลดขนาดไฟล์หรือเลือกไฟล์อื่น`);
     } else {
-      onChange(next);
+      onSelect(next);
     }
   }
 
-  const text =
-    "col-start-1 row-start-1 transition-opacity duration-200 ease-enter";
+  const buttonText = isUploading
+    ? "กำลังอัปโหลด"
+    : file
+      ? "เปลี่ยนไฟล์"
+      : "เลือกไฟล์";
 
   return (
     <FormField id={id} label={label} error={error}>
@@ -81,71 +66,71 @@ export function FileField({
       </p>
       {/* flow-root กัน margin ติดลบของ Swap ไปหักระยะห่างรอบๆ */}
       <div className="flow-root">
-        <Swap id={fileKey}>
-          {file && (
-            <div className="space-y-2 pb-2">
-              {file.type.startsWith("image/") && <ImagePreview file={file} />}
-              <p id={`${id}-file`} className="text-sm wrap-anywhere">
-                {file.name} ({formatSize(file.size)})
-              </p>
+        <Swap id={file ? file.updatedAt : "empty"}>
+          {file ? (
+            <div className="pb-2">
+              <StoredFile file={file} label={label} />
             </div>
+          ) : (
+            isLocked && <p className="text-sm">ไม่มีไฟล์</p>
           )}
         </Swap>
-        <div className="relative flex gap-2">
-          {/* ซ่อน input เพราะข้อความ "No file chosen" ของเบราว์เซอร์ไม่ตรงกับไฟล์ที่เลือกไว้ */}
-          <input
-            ref={inputRef}
-            id={id}
-            type="file"
-            accept={types.join(",")}
-            aria-invalid={!!error}
-            aria-describedby={[
-              `${id}-hint`,
-              file && `${id}-file`,
-              error && `${id}-error`,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            onChange={handleChange}
-            className="peer sr-only"
-          />
-          <label
-            htmlFor={id}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-            )}
-          >
-            {/* ซ้อนสองข้อความในช่องเดียว ปุ่มจึงกว้างเท่าเดิม */}
-            <span className="grid place-items-center">
-              <span
-                aria-hidden={!!file}
-                className={cn(text, file && "opacity-0")}
-              >
-                เลือกไฟล์
+        {!isLocked && (
+          <div className="relative flex gap-2">
+            {/* ซ่อน input เพราะข้อความ "No file chosen" ของเบราว์เซอร์ไม่ตรงกับไฟล์ที่บันทึกไว้ */}
+            <input
+              ref={inputRef}
+              id={id}
+              type="file"
+              accept={types.join(",")}
+              // ไม่ใช้ disabled เพราะโฟกัสจะหลุดระหว่างอัปโหลด
+              aria-disabled={isDisabled}
+              onClick={(event) => isDisabled && event.preventDefault()}
+              aria-invalid={!!error}
+              aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
+              onChange={handleChange}
+              className="peer sr-only"
+            />
+            <label
+              htmlFor={id}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+                isDisabled && "cursor-default opacity-50",
+              )}
+            >
+              {/* ซ้อนทุกข้อความในช่องเดียว ปุ่มจึงกว้างเท่าเดิม */}
+              <span className="grid place-items-center">
+                {["เลือกไฟล์", "เปลี่ยนไฟล์", "กำลังอัปโหลด"].map((text) => (
+                  <span
+                    key={text}
+                    aria-hidden={text !== buttonText}
+                    className={cn(
+                      "col-start-1 row-start-1 transition-opacity duration-200 ease-enter",
+                      text !== buttonText && "opacity-0",
+                    )}
+                  >
+                    {text}
+                  </span>
+                ))}
               </span>
-              <span
-                aria-hidden={!file}
-                className={cn(text, !file && "opacity-0")}
-              >
-                เปลี่ยนไฟล์
-              </span>
-            </span>
-          </label>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={`ลบไฟล์ ${label}`}
-            inert={!file}
-            className={cn(!file && "opacity-0")}
-            onClick={() => {
-              onChange();
-              inputRef.current?.focus(); // ปุ่มลบหายไป ย้ายโฟกัสกลับมาที่ช่องไฟล์
-            }}
-          >
-            ลบไฟล์
-          </Button>
-        </div>
+            </label>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`ลบไฟล์ ${label}`}
+              inert={!file}
+              disabled={isDisabled}
+              className={cn(!file && "opacity-0")}
+              onClick={() => {
+                onRemove();
+                inputRef.current?.focus(); // ปุ่มลบจะหายไป ย้ายโฟกัสกลับมาที่ช่องไฟล์
+              }}
+            >
+              ลบไฟล์
+            </Button>
+          </div>
+        )}
       </div>
     </FormField>
   );

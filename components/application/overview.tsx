@@ -6,6 +6,7 @@ import {
   type QuestionSection,
 } from "@/lib/application-api";
 import { useApplicationData } from "@/lib/application-data";
+import { fileSlots } from "@/lib/files";
 import { requiredInfo } from "@/schemas/applicant-info";
 import { cn } from "@/lib/utils";
 import { OverviewSubmit } from "./overview-submit";
@@ -15,10 +16,9 @@ const steps: {
   label: string;
   href: string;
   progress?: (data: ApplicationData) => string;
-  note?: string;
 }[] = [
   { label: "ข้อมูลส่วนตัว", href: "/application/info", progress: infoProgress },
-  { label: "เอกสาร", href: "/application/files", note: "ยังไม่เปิดอัปโหลด" },
+  { label: "เอกสาร", href: "/application/files", progress: fileProgress },
   {
     label: "คำถามลงทะเบียน",
     href: "/application/questions/regis",
@@ -38,6 +38,10 @@ function infoProgress({ application: { info } }: ApplicationData) {
     info?.[key === "nationalId" ? "nationalIdLast4" : key]?.trim(),
   );
   return `กรอกแล้ว ${filled.length}/${requiredInfo.length}`;
+}
+
+function fileProgress({ application: { files } }: ApplicationData) {
+  return `อัปโหลดแล้ว ${files.length}/${fileSlots.length}`;
 }
 
 function answerProgress(
@@ -60,8 +64,8 @@ export function Overview() {
   return (
     <>
       <ol className="divide-y overflow-hidden rounded-lg border">
-        {steps.map(({ label, href, progress, note }) => {
-          const text = note ?? (data && progress?.(data));
+        {steps.map(({ label, href, progress }) => {
+          const text = data && progress?.(data);
           return (
             <li key={href}>
               <Link

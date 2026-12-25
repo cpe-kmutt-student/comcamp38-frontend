@@ -8,6 +8,7 @@ import {
   type ApplicationApi,
 } from "./application-api";
 import { draftQuestions } from "./draft-questions";
+import { fileSlots } from "./files";
 
 // เก็บในแท็บนี้เท่านั้น ปิดแท็บแล้วหาย
 const KEY = "mock-application";
@@ -17,11 +18,12 @@ const empty: Application = {
   submittedAt: null,
   info: null,
   answers: [],
+  files: [],
 };
 
 function read(): Application {
   const saved = sessionStorage.getItem(KEY);
-  return saved ? JSON.parse(saved) : empty;
+  return saved ? { ...empty, ...JSON.parse(saved) } : empty;
 }
 
 // หน่วงให้เหมือนยิง network จริง จะได้เห็นสถานะกำลังบันทึก
@@ -67,6 +69,28 @@ export const mockApi: ApplicationApi = {
       ],
     })),
 
+  // จำแค่ชื่อไฟล์ จึงไม่มีตัวอย่างรูป
+  uploadFile: (type, file) =>
+    write((current) => ({
+      ...current,
+      files: [
+        ...current.files.filter((old) => old.type !== type),
+        {
+          type,
+          originalName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    })),
+
+  removeFile: (type) =>
+    write((current) => ({
+      ...current,
+      files: current.files.filter((old) => old.type !== type),
+    })),
+
   submit: () =>
     write((current) => {
       const missing = {
@@ -82,8 +106,11 @@ export const mockApi: ApplicationApi = {
                 (a) => a.questionId === id && a.content.trim(),
               ),
           ),
+        files: fileSlots
+          .map((slot) => slot.type)
+          .filter((type) => !current.files.some((file) => file.type === type)),
       };
-      if (missing.info.length || missing.questions.length) {
+      if (Object.values(missing).some((list) => list.length > 0)) {
         throw new ApiError("ใบสมัครยังไม่ครบ", missing);
       }
       return {

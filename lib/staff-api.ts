@@ -1,4 +1,8 @@
-import { request, type ApplicationInfo } from "./application-api";
+import {
+  request,
+  type ApplicationFile,
+  type ApplicationInfo,
+} from "./application-api";
 import type { UserRole } from "./use-auth";
 
 // ข้อตกลงกับ backend อยู่ใน docs/staff-api.md ของ repo backend
@@ -62,6 +66,7 @@ export type StaffApplication = {
   reviewedBy: { id: string; name: string } | null;
   user: { email: string; name: string };
   info: ApplicationInfo | null;
+  files: ApplicationFile[];
 };
 
 export type Account = {

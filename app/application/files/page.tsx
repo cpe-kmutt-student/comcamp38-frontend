@@ -8,7 +8,9 @@ export default function FilesPage() {
   return (
     <DraftPage
       title="เอกสาร"
-      description="เลือกเอกสารให้ครบ 4 รายการ ไฟล์ละไม่เกิน 5 MB (ตัวเลขร่าง)"
+      // TODO: เอาคำเตือนออกตอนเปิดรับสมัครจริง
+      description="ต้องมีครบ 4 รายการ เลือกไฟล์แล้วระบบบันทึกทันที ช่วงทดสอบอย่าใช้เอกสารจริง"
+      isConnected
     >
       <FilesForm />
     </DraftPage>
