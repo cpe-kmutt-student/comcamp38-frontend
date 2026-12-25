@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequireAuth } from "@/components/auth/require-auth";
-import { ApplicationDataProvider } from "@/lib/application-data";
+import { QueryProvider } from "@/lib/query-provider";
 
 export const metadata: Metadata = {
   title: "ใบสมัคร",
@@ -13,7 +13,7 @@ export default function ApplicationLayout({
 }) {
   return (
     <RequireAuth>
-      <ApplicationDataProvider>{children}</ApplicationDataProvider>
+      <QueryProvider>{children}</QueryProvider>
     </RequireAuth>
   );
 }

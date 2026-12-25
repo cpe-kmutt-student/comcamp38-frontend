@@ -58,10 +58,16 @@ const statusMessages: Record<number, string> = {
   409: "ส่งใบสมัครไปแล้ว แก้ไขไม่ได้",
 };
 
-async function request<T>(method: string, path: string, body?: object) {
+// messages ใช้แทนข้อความกลางของบาง status
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: object,
+  messages?: Record<number, string>,
+) {
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/application${path}`, {
+    response = await fetch(`${baseUrl}/api${path}`, {
       method,
       credentials: "include",
       headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -77,17 +83,19 @@ async function request<T>(method: string, path: string, body?: object) {
   throw new ApiError(
     missing
       ? "ใบสมัครยังไม่ครบ"
-      : (statusMessages[response.status] ?? "ระบบมีปัญหา ลองใหม่อีกครั้ง"),
+      : (messages?.[response.status] ??
+          statusMessages[response.status] ??
+          "ระบบมีปัญหา ลองใหม่อีกครั้ง"),
     missing,
   );
 }
 
 const realApi: ApplicationApi = {
-  getApplication: () => request("GET", ""),
-  getQuestions: () => request("GET", "/questions"),
-  saveInfo: (changes) => request("PATCH", "/info", changes),
-  saveAnswers: (answers) => request("PUT", "/answers", { answers }),
-  submit: () => request("POST", "/submit"),
+  getApplication: () => request("GET", "/application"),
+  getQuestions: () => request("GET", "/application/questions"),
+  saveInfo: (changes) => request("PATCH", "/application/info", changes),
+  saveAnswers: (answers) => request("PUT", "/application/answers", { answers }),
+  submit: () => request("POST", "/application/submit"),
 };
 
 export const applicationApi =

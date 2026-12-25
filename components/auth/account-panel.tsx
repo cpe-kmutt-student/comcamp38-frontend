@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { PendingButton } from "@/components/motion/pending-button";
 import { Reveal } from "@/components/motion/reveal";
@@ -32,7 +33,15 @@ export function AccountPanel() {
           <p className="truncate font-medium">{user.name}</p>
           <p className="truncate text-sm text-muted-foreground">{user.email}</p>
           {user.role !== "user" && (
-            <p className="text-sm text-muted-foreground">Role: {user.role}</p>
+            <p className="text-sm text-muted-foreground">
+              Role: {user.role}{" "}
+              <Link
+                href="/staff"
+                className="link-slide ml-2 text-foreground underline underline-offset-4"
+              >
+                ไปหน้าทีมงาน
+              </Link>
+            </p>
           )}
         </div>
         <PendingButton
